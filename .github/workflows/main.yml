@@ -1,54 +1,206 @@
-# GitHub Action for generating a contribution graph with a snake eating your contributions.
-
-name: Generate Snake
-
-# Controls when the action will run. This action runs every 6 hours.
+name: Uma janela para a Maxixe
 
 on:
-  schedule:
-      # every 6 hours
-    - cron: "0 */6 * * *"
-
-# This command allows us to run the Action automatically from the Actions tab.
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/main.yml
   workflow_dispatch:
+  schedule:
+    # UTC. Na Maxixe, corresponde a 05h07, 12h07, 17h07 e 19h07.
+    - cron: '7 3,10,15,17 * * *'
 
-# The sequence of runs in this workflow:
+permissions:
+  contents: write
+
+concurrency:
+  group: paisagem-da-maxixe
+  cancel-in-progress: false
+
 jobs:
-  # This workflow contains a single job called "build"
-  build:
-    # The type of runner that the job will run on
+  paisagem:
+    name: Desenhar a baía de Inhambane
     runs-on: ubuntu-latest
-
-    # Steps represent a sequence of tasks that will be executed as part of the job
+    timeout-minutes: 5
     steps:
-
-    # Checks repo under $GITHUB_WORKSHOP, so your job can access it
-      - uses: actions/checkout@v2
-
-    # Generates the snake  
-      - uses: Platane/snk@master
-        id: snake-gif
+      - name: Preparar a cópia de trabalho
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          github_user_name: helio023
-          # these next 2 lines generate the files on a branch called "output". This keeps the main branch from cluttering up.
-          gif_out_path: dist/github-contribution-grid-snake.gif
-          svg_out_path: dist/github-contribution-grid-snake.svg
+          fetch-depth: 1
 
-     # show the status of the build. Makes it easier for debugging (if there's any issues).
-      - run: git status
+      - name: Abrir a branch exclusiva da ilustração
+        shell: bash
+        run: |
+          set -euo pipefail
+          ref=refs/heads/perfil-maxixe
+          atual="$(git ls-remote --heads origin "$ref")"
+          if [[ -n "$atual" ]]; then
+            git fetch --no-tags --depth=1 origin "$ref"
+            git switch --detach FETCH_HEAD
+          else
+            git switch --orphan perfil-maxixe
+          fi
+          if [[ -L maxixe.svg || -d maxixe.svg ]]; then
+            echo 'Esperava um ficheiro regular em maxixe.svg' >&2
+            exit 1
+          fi
 
-      # Push the changes
-      - name: Push changes
-        uses: ad-m/github-push-action@master
-        with:
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-          branch: master
-          force: true
+      - name: Ilustrar a Maxixe segundo a hora local
+        shell: python
+        run: |
+          from datetime import datetime
+          from math import pi, sin
+          from pathlib import Path
+          from random import Random
+          from xml.etree import ElementTree
+          from zoneinfo import ZoneInfo
 
-      - uses: crazy-max/ghaction-github-pages@v2.1.3
-        with:
-          # the output branch we mentioned above
-          target_branch: output
-          build_dir: dist
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Hora civil da Maxixe. O desenho é ilustrativo, sem dados meteorológicos.
+          hora = datetime.now(ZoneInfo("Africa/Maputo")).hour
+          periodo = ("manha" if 5 <= hora < 12 else "tarde" if 12 <= hora < 17
+                     else "entardecer" if 17 <= hora < 19 else "noite")
+          temas = {
+              # Saudação, céu, luz, água, fundo do texto, reflexo e posição do sol ou da lua.
+              "manha": ("Bom dia!", "#3083ba", "#8bdae4", "#ffda9d", "#42abb9", "#0d526e", "#092b4a", "#fff4bd", 755, 109, 36),
+              "tarde": ("Boa tarde!", "#1760b1", "#34b1d5", "#ddf6f0", "#23bcbf", "#0c5576", "#06355c", "#fff9d6", 832, 61, 33),
+              "entardecer": ("Boa tarde!", "#533475", "#eb7476", "#ffcc73", "#c46478", "#322e63", "#301c4c", "#ffe6a0", 785, 157, 43),
+              "noite": ("Boa noite!", "#09102f", "#233b79", "#968cbb", "#294884", "#081535", "#080f29", "#dcf6ff", 824, 76, 32),
+          }
+          saudacao, topo, meio, horizonte, agua, fundo, sombra, brilho, xsol, ysol, raio = temas[periodo]
+          noite = periodo == "noite"
+          escuro = "#080f26" if noite else "#151433" if periodo == "entardecer" else "#072f43"
+          marfim = "#fbf2df" if not noite else "#c9dcf6"
+          r = Random(85)
+          s = []
+          add = s.append
+          add(f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 342" width="1200" height="342" role="img" aria-labelledby="titulo descricao">
+          <title id="titulo">{saudacao} Saudações da Maxixe, Moçambique.</title>
+          <desc id="descricao">Um barco à vela sobre a baía de Inhambane, com palmeiras junto à margem. Vamos conversar pelo WhatsApp?</desc>
+          <defs>
+          <clipPath id="moldura"><rect width="1200" height="342" rx="26"/></clipPath>
+          <linearGradient id="ceu" x2="0" y2="1"><stop stop-color="{topo}"/><stop offset=".63" stop-color="{meio}"/><stop offset="1" stop-color="{horizonte}"/></linearGradient>
+          <linearGradient id="mar" x2="0" y2="1"><stop stop-color="{agua}"/><stop offset="1" stop-color="{fundo}"/></linearGradient>
+          <linearGradient id="leitura"><stop stop-color="{sombra}"/><stop offset=".24" stop-color="{sombra}" stop-opacity=".91"/><stop offset=".61" stop-color="{sombra}" stop-opacity="0"/></linearGradient>
+          <linearGradient id="pano" x2=".88" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="{marfim}"/></linearGradient>
+          <radialGradient id="claridade"><stop stop-color="{brilho}" stop-opacity=".71"/><stop offset=".5" stop-color="{brilho}" stop-opacity=".19"/><stop offset="1" stop-color="{brilho}" stop-opacity="0"/></radialGradient>
+          <path id="ave" d="M-12 -3 Q-4 -4 0 2 Q5 -4 12 -3 Q4 -2 0 5 Q-5 -2 -12 -3Z" fill="{escuro}"/>
+          <style>
+          .dhau{{transform-origin:938px 254px;animation:navegar 9s ease-in-out infinite}}
+          .luz{{animation:cintilar 4s ease-in-out infinite alternate}}
+          .ondas{{animation:mare 6s ease-in-out infinite alternate}}
+          .bando{{animation:voar 21s ease-in-out infinite alternate}}
+          @keyframes navegar{{0%,100%{{transform:translate(0,1px) rotate(-1deg)}}50%{{transform:translate(-10px,-3px) rotate(1.25deg)}}}}
+          @keyframes cintilar{{from{{opacity:.38}}to{{opacity:1}}}}
+          @keyframes mare{{from{{transform:translateX(-8px)}}to{{transform:translateX(9px)}}}}
+          @keyframes voar{{from{{transform:translate(-23px,2px)}}to{{transform:translate(47px,-14px)}}}}
+          @media (prefers-reduced-motion:reduce){{.dhau,.luz,.ondas,.bando{{animation:none}}}}
+          </style>
+          </defs>
+          <g clip-path="url(#moldura)">
+          <path fill="url(#ceu)" d="M0 0H1200V202H0Z"/>
+          <circle cx="{xsol}" cy="{ysol}" r="159" fill="url(#claridade)"/>""")
+          if noite:
+              for i in range(91):
+                  x, y = r.randrange(400,1200), r.randrange(7,170)
+                  if (x-xsol)**2+(y-ysol)**2 < (raio+12)**2:
+                      continue
+                  add(f'<circle cx="{x}" cy="{y}" r="{r.choice([.65,.9,1.4])}" fill="white" opacity="{r.randrange(30,89)/100}"/>')
+              add('<g class="luz" fill="#fff">')
+              for x,y in [(539,66),(690,107),(749,32),(1004,41),(873,144),(644,42)]:
+                  add(f'<path transform="translate({x} {y})" d="M0 -6 1 -1 5 0 1 1 0 6 -1 1 -5 0 -1 -1Z"/>')
+              add('</g>')
+          add(f'<circle cx="{xsol}" cy="{ysol}" r="{raio}" fill="{brilho}"/>')
+          if noite:
+              add(f'<path d="M{xsol+8} {ysol-27}q25 21 -6 50q13 -20 6 -50" fill="#6c89ad" opacity=".2"/>')
+          else:
+              for x,y,k in [(511,69,1.18),(675,132,.72),(1025,103,1.05),(990,38,.53)]:
+                  add(f'<path transform="translate({x} {y}) scale({k})" fill="#fff" opacity=".29" d="M-35 6C-15 0 0 3 10 0Q22 -9 32 -6Q53 -33 79 -10Q99 -15 109 0Q149 0 176 6Z"/>')
+              add('<g class="bando"><use href="#ave" x="648" y="56"/><use href="#ave" transform="translate(617 75) scale(.74)"/><use href="#ave" transform="translate(677 79) scale(.59)"/></g>')
+          add(f"""<path fill="{sombra}" opacity=".3" d="M0 163L300 140Q462 113 610 174Q689 154 767 187Q879 152 961 166Q1082 110 1200 154V216H0Z"/>
+          <path fill="{escuro}" opacity=".65" d="M0 173Q413 139 639 186Q798 195 941 182Q1095 136 1200 178V205H0Z"/>""")
+          for i in range(60):
+              x = r.randint(473,1195)
+              y = r.randint(179,195)
+              w = r.randint(5,22)
+              add(f'<path fill="{escuro}" opacity=".74" d="M{x} 199V{y}l{w//2} -4L{x+w} {y}V200Z"/>')
+              if noite or periodo=="entardecer":
+                  add(f'<rect x="{x+2}" y="{y+1}" width="2.5" height="2" fill="#ffe39c"/>')
+          add(f'<path fill="url(#mar)" d="M0 198H1200V342H0Z"/>')
+          add('<g stroke-linecap="round" class="ondas">')
+          for i in range(109):
+              x,y = r.randint(329,1210), r.randint(202,341)
+              w = r.randrange(5,69)
+              cor = brilho if i%3 else escuro
+              add(f'<path d="M{x} {y}h{w}" stroke="{cor}" opacity="{r.randint(5,25)/100}" stroke-width="{1+(y-202)//53}"/>')
+          add('</g><g class="luz" stroke-linecap="round">')
+          for i in range(45):
+              y=r.randint(200,339)
+              w=r.randrange(6,45)
+              x=xsol-w//2+int((r.random()-.5)*(.85*(y-199)+22))
+              add(f'<path d="M{x} {y}h{w}" stroke="{brilho}" opacity="{r.randrange(24,88)/100}" stroke-width="{r.randrange(1,4)}"/>')
+          add('</g>')
+          # Pequena embarcação ao longe e um dhow em primeiro plano.
+          add(f"""<g transform="translate(615 219) scale(.48)" fill="{escuro}" opacity=".86"><path d="M-56 0H49L33 12H-41Z"/>
+          <path d="M-9 -5 Q-48 -14 -47 -31L-4 -88Z" fill="{marfim}"/><path d="M-3 -96V2" stroke="{escuro}" stroke-width="3"/></g>
+          <path fill="{escuro}" opacity=".3" d="M841 265q84 -7 165 1l-53 4 27 4 -78 1 -23 -5h-42Z"/>
+          <g class="dhau"><path fill="none" stroke="{escuro}" stroke-width="3" d="M930 251 942 77M853 117 965 62"/>
+          <path d="M858 116Q903 97 955 72Q912 143 917 224Q865 204 858 116Z" fill="url(#pano)"/>
+          <path fill="#bf8c6c" opacity=".36" d="M858 116Q872 186 917 224Q865 205 858 116Z"/>
+          <path stroke="{escuro}" stroke-width="1.5" fill="none" d="M858 117 841 242M955 72 1001 239"/>
+          <path d="M951 94Q989 152 994 221L941 225Q967 177 951 94Z" fill="{marfim}"/>
+          <path d="M943 78v-21l-34 10 32 5" fill="#fa8262"/>
+          <path d="M826 232Q928 258 1017 230L995 252Q975 266 869 259Z" fill="{escuro}"/>
+          <path d="M833 236Q918 258 1007 236" fill="none" stroke="#e9ac64" stroke-width="4"/>
+          <path d="M883 244q0 -15 8 -15t9 15M968 243v-13h13v12" fill="{escuro}"/>
+          <circle cx="891" cy="224" r="5.5" fill="{escuro}"/></g>
+          <g fill="{escuro}"><path d="M924 342Q993 315 1040 319Q1104 290 1200 298V342Z"/>""")
+          # Palmeiras com folhas e nervuras recortadas.
+          def palmeira(x, y, tamanho, angulo):
+              add(f'<g transform="translate({x} {y}) scale({tamanho}) rotate({angulo})">')
+              add('<path d="M-3 0Q65 87 54 242L83 242Q67 84 3 -3Z"/>')
+              for lado, angulo, comp in [(-1,-22,80),(-1,7,113),(-1,43,103),(-1,73,76),
+                                           (1,-21,75),(1,13,96),(1,49,91),(1,77,82)]:
+                  add(f'<g transform="scale({lado} 1) rotate({-angulo})">')
+                  d = f'M0 0 Q{comp*.6} -41 {comp} 15 Q{comp*.6} -34 0 3Z'
+                  add(f'<path d="{d}"/>')
+                  for i in range(15):
+                      t = (i+1)/17
+                      x, y = comp*(1.2*t-.2*t*t), -80*t*(1-t)+15*t*t
+                      l = 28*sin(pi*t)**.74
+                      add(f'<path d="M{x:.1f} {y:.1f}q8 2 {l*.53:.1f} {l:.1f}q-9 -15 -{l*.53+4:.1f} -{l-1:.1f}Z"/>')
+                  add('</g>')
+              add('<circle r="9"/></g>')
+          palmeira(1126,95,1.09,6)
+          palmeira(1082,201,.61,-7)
+          for x in range(1015,1201,5):
+              y=int(318-(x-1015)*.083)
+              add(f'<path d="M{x} {y}q-4 -12 {r.randrange(-17,16)} -{r.randrange(7,31)}l7 35Z"/>')
+          add(f"""</g><path d="M0 0H1200V342H0Z" fill="url(#leitura)"/>
+          <g transform="translate(62 65)" fill="none" stroke="{brilho}" stroke-width="2.8"><path d="M22 9c0 8-10 16-10 16S2 17 2 9a10 10 0 0 1 20 0Z"/><circle cx="12" cy="9" r="3.5"/></g>
+          <g font-family="Arial, Helvetica, sans-serif">
+          <text x="101" y="87" fill="{brilho}" font-size="21" font-weight="700" letter-spacing="3.6">MAXIXE, MOÇAMBIQUE</text>
+          <text x="58" y="184" fill="#fff" font-size="85" font-weight="700" letter-spacing="-3.8">{saudacao}</text>
+          <g transform="translate(62 216)"><rect width="371" height="65" rx="32.5" fill="#f7fff9"/>
+          <g transform="translate(22 14) scale(1.48)"><path fill="#128454" d="M12 1a11 11 0 0 0-9.6 16.5L1 23.4l6-1.55A11 11 0 1 0 12 1Z"/>
+          <path fill="white" d="M7.15 6.1q-2.2 2-1 4.9 2.4 5.2 8.2 7.2 2.2.55 3.7-1.6l.15-1.45-3.35-1.65-1.6 1.75q-3-1.35-4.1-4l1.4-1.8L9 6Z"/></g>
+          <text x="71" y="42" font-size="26" font-weight="700" fill="#0d553d">Falar no WhatsApp</text>
+          <path d="M321 33h23m-9-9 9 9-9 9" fill="none" stroke="#0d553d" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/></g>
+          </g></g></svg>""")
+          svg = "".join(s)
+          ElementTree.fromstring(svg)
+          Path("maxixe.svg").write_text(svg + "\n", encoding="utf-8")
+          print("Maxixe |", periodo, "|", saudacao)
+
+      - name: Publicar apenas se a paisagem mudou
+        shell: bash
+        run: |
+          set -euo pipefail
+          git add -- maxixe.svg
+          if git diff --cached --quiet -- maxixe.svg; then
+            echo 'A ilustração já está actualizada.'
+            exit 0
+          fi
+          git config --local user.name 'github-actions[bot]'
+          git config --local user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Actualizar o céu da Maxixe' -- maxixe.svg
+          git push origin HEAD:refs/heads/perfil-maxixe
